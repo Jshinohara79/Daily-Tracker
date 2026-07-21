@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Task Tracker</title>
+<style>
+  :root {
+    --bg: #F6F7F4;
+    --ink: #1C2321;
+    --muted: #6E7B75;
+    --faint: #8A948E;
+    --line: #E4E8E5;
+    --amber: #E0A426;
+    --green: #2F6B4F;
+    --red: #A33B2E;
+    --blue: #4A6FA5;
+    --gray-dot: #9AA5A0;
+    --light-dot: #DDE2DF;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Avenir Next', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+  .app { max-width: 640px; margin: 0 auto; padding: 28px 18px 60px; }
+
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  .eyebrow { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+  .nav { display: flex; gap: 8px; }
+
+  .progressCard { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-bottom: 18px; }
+  .progressTop { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; }
+  .progressLabel { color: #4A554F; }
+  .progressPct { font-weight: 700; }
+  .rail { height: 10px; border-radius: 6px; background: #E9EDEA; overflow: hidden; }
+  .railFill { height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--amber), var(--green)); transition: width 400ms ease; width: 0%; }
+  .railEnds { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); margin-top: 6px; text-transform: uppercase; letter-spacing: 0.1em; }
+
+  .addRow { display: flex; gap: 10px; margin-bottom: 10px; }
+  input[type=text] {
+    flex: 1; padding: 12px 14px; border-radius: 10px; border: 1px solid #D8DEDA;
+    font-size: 15px; outline: none; background: #fff; font-family: inherit; min-width: 0;
+  }
+  .carryRow { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+  .carryMsg { font-size: 13px; color: #4A554F; }
+
+  ul.list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; transition: border-color 200ms, box-shadow 200ms, opacity 200ms; }
+  .card.stage1 { border-color: var(--amber); box-shadow: 0 2px 10px rgba(224,164,38,0.10); }
+  .card.stage2 { opacity: 0.75; }
+  .cardTop { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 6px; }
+  .tagRow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .stageTag { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; }
+  .stage0 .stageTag { background: rgba(154,165,160,0.13); color: var(--gray-dot); }
+  .stage1 .stageTag { background: rgba(224,164,38,0.13); color: var(--amber); }
+  .stage2 .stageTag { background: rgba(47,107,79,0.13); color: var(--green); }
+  .prioTag {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 3px 8px; border-radius: 999px; border: none; cursor: pointer;
+  }
+  .prio2 { background: rgba(163,59,46,0.12); color: var(--red); }
+  .prio1 { background: rgba(74,111,165,0.12); color: var(--blue); }
+  .prio0 { background: rgba(138,148,142,0.12); color: var(--faint); }
+  .dailyTag { font-size: 11px; font-weight: 600; color: var(--muted); background: #ECEFEC; padding: 3px 8px; border-radius: 999px; }
+  .taskTitle { font-size: 16px; font-weight: 600; margin-bottom: 12px; }
+  .stage2 .taskTitle { text-decoration: line-through; color: var(--faint); }
+  .carriedTag { margin-left: 8px; font-size: 11px; font-weight: 500; color: var(--faint); font-style: italic; }
+
+  .journey { display: flex; align-items: center; margin-bottom: 8px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; background: var(--light-dot); transition: background 300ms; }
+  .segment { flex: 1; height: 3px; margin: 0 4px; border-radius: 2px; background: var(--light-dot); transition: background 300ms; }
+  .times { font-size: 12px; color: var(--faint); min-height: 16px; margin-bottom: 10px; display: flex; gap: 4px; flex-wrap: wrap; }
+  .cardBtns { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+  .noteBtn { margin-right: auto; }
+
+  .noteView {
+    background: #F3F5F2; border-left: 3px solid #CBD3CE; border-radius: 0 8px 8px 0;
+    padding: 8px 12px; font-size: 13.5px; color: #4A554F; line-height: 1.5;
+    margin-bottom: 10px; white-space: pre-wrap; word-break: break-word;
+  }
+  .stage2 .noteView { opacity: 0.8; }
+  .noteBox {
+    width: 100%; min-height: 64px; resize: vertical; margin-bottom: 10px;
+    padding: 10px 12px; border-radius: 10px; border: 1px solid #D8DEDA;
+    font-family: inherit; font-size: 13.5px; line-height: 1.5; color: var(--ink);
+    background: #fff; outline: none;
+  }
+  .noteHint { font-size: 11.5px; color: var(--faint); margin: -6px 0 10px 2px; }
+
+  /* calendar */
+  .calPanel, .weekPanel {
+    background: #fff; border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px 18px; margin-bottom: 18px;
+  }
+  .calHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .calTitle { font-weight: 700; font-size: 16px; }
+  .calGrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .calDow { text-align: center; font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: 0.08em; padding: 4px 0; }
+  .calCell {
+    position: relative; aspect-ratio: 1; border: 1px solid transparent; border-radius: 10px;
+    background: transparent; font-size: 13.5px; color: var(--ink);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    transition: background 150ms; cursor: pointer; font-family: inherit;
+  }
+  .calCell:hover { background: #ECEFEC; }
+  .calCell.otherMonth { color: #C3CBC6; }
+  .calCell.isToday { border-color: var(--green); font-weight: 700; }
+  .calCell.isViewing { background: var(--ink); color: var(--bg); }
+  .calCell.isViewing:hover { background: var(--ink); }
+  .calDots { display: flex; gap: 3px; height: 5px; }
+  .calDot { width: 5px; height: 5px; border-radius: 50%; }
+  .calLegend { display: flex; gap: 14px; margin-top: 12px; font-size: 11.5px; color: var(--faint); flex-wrap: wrap; }
+  .calLegend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legendDot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+
+  /* week summary */
+  .weekStats { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 14px; }
+  .weekStat { min-width: 90px; }
+  .weekStatNum { font-size: 24px; font-weight: 700; }
+  .weekStatLabel { font-size: 11.5px; color: var(--faint); text-transform: uppercase; letter-spacing: 0.08em; }
+  .weekRows { display: grid; gap: 6px; }
+  .weekRow {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+    border-radius: 10px; background: #F6F7F4; border: none; width: 100%;
+    font-family: inherit; font-size: 13.5px; color: var(--ink); cursor: pointer; text-align: left;
+    transition: background 150ms;
+  }
+  .weekRow:hover { background: #ECEFEC; }
+  .weekRowDay { width: 92px; font-weight: 600; flex-shrink: 0; }
+  .weekRowBar { flex: 1; height: 8px; border-radius: 5px; background: #E4E8E5; overflow: hidden; }
+  .weekRowFill { height: 100%; background: linear-gradient(90deg, var(--amber), var(--green)); }
+  .weekRowCount { width: 56px; text-align: right; color: var(--muted); flex-shrink: 0; }
+
+  /* day notes */
+  .dayNotesCard { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-top: 20px; }
+  .dayNotesTitle { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+  .dayNotesBox {
+    width: 100%; min-height: 90px; resize: vertical; padding: 10px 12px;
+    border-radius: 10px; border: 1px solid #D8DEDA; font-family: inherit;
+    font-size: 13.5px; line-height: 1.5; color: var(--ink); background: #fff; outline: none;
+  }
+
+  /* backup */
+  .dataRow { display: flex; gap: 10px; align-items: center; margin-top: 20px; flex-wrap: wrap; }
+  .dataMsg { font-size: 13px; color: #4A554F; }
+
+  .empty { background: #fff; border: 1px dashed #CBD3CE; border-radius: 14px; padding: 26px 20px; text-align: center; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+  footer { margin-top: 26px; text-align: center; font-size: 12.5px; color: var(--faint); }
+
+  button { font-family: inherit; cursor: pointer; }
+  .primaryBtn { background: var(--ink); color: var(--bg); border: none; border-radius: 10px; padding: 12px 20px; font-size: 14.5px; font-weight: 600; transition: background 150ms; }
+  .primaryBtn:hover:not(:disabled) { background: var(--green); }
+  .primaryBtn:disabled { opacity: 0.4; cursor: default; }
+  .primaryBtn.small { padding: 8px 16px; font-size: 13.5px; }
+  .ghostBtn { background: transparent; color: #4A554F; border: 1px solid #CBD3CE; border-radius: 10px; padding: 8px 14px; font-size: 13.5px; transition: background 150ms; }
+  .ghostBtn:hover { background: #ECEFEC; }
+  .ghostBtn.active { background: #ECEFEC; border-color: var(--green); color: var(--green); }
+  .navBtn { background: #fff; border: 1px solid #D8DEDA; border-radius: 10px; width: 40px; height: 40px; font-size: 16px; transition: background 150ms; }
+  .navBtn:hover { background: #ECEFEC; }
+  .todayBtn { width: auto; padding: 0 14px; font-size: 13.5px; font-weight: 600; }
+  .deleteBtn { background: transparent; border: none; color: #B6BEB9; font-size: 14px; padding: 2px 6px; border-radius: 6px; }
+  .deleteBtn:hover { color: var(--red); background: #F6ECEA; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
+  .pulse { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(224,164,38,0.45); }
+    50% { box-shadow: 0 0 0 6px rgba(224,164,38,0); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pulse { animation: none; }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <div class="eyebrow" id="eyebrow">Today</div>
+      <h1 id="dateTitle"></h1>
+    </div>
+    <div class="nav">
+      <button class="navBtn" id="prevBtn" aria-label="Previous day">←</button>
+      <button class="navBtn todayBtn" id="todayBtn" style="display:none">Today</button>
+      <button class="navBtn" id="nextBtn" aria-label="Next day">→</button>
+      <button class="navBtn todayBtn" id="calToggle" aria-label="Open calendar">📅</button>
+      <button class="navBtn todayBtn" id="weekToggle" aria-label="Open weekly summary">📊</button>
+    </div>
+  </header>
+
+  <section class="calPanel" id="calPanel" style="display:none">
+    <div class="calHead">
+      <button class="navBtn" id="calPrev" aria-label="Previous month">←</button>
+      <span class="calTitle" id="calTitle"></span>
+      <button class="navBtn" id="calNext" aria-label="Next month">→</button>
+    </div>
+    <div class="calGrid" id="calGrid"></div>
+    <div class="calLegend">
+      <span><span class="legendDot" style="background:#2F6B4F"></span> All finished</span>
+      <span><span class="legendDot" style="background:#E0A426"></span> Unfinished tasks</span>
+      <span><span class="legendDot" style="background:#9AA5A0"></span> Day notes</span>
+    </div>
+  </section>
+
+  <section class="weekPanel" id="weekPanel" style="display:none">
+    <div class="calHead">
+      <button class="navBtn" id="weekPrev" aria-label="Previous week">←</button>
+      <span class="calTitle" id="weekTitle"></span>
+      <button class="navBtn" id="weekNext" aria-label="Next week">→</button>
+    </div>
+    <div class="weekStats" id="weekStats"></div>
+    <div class="weekRows" id="weekRows"></div>
+  </section>
+
+  <section class="progressCard">
+    <div class="progressTop">
+      <span class="progressLabel" id="progressLabel">No tasks yet</span>
+      <span class="progressPct" id="progressPct">0%</span>
+    </div>
+    <div class="rail"><div class="railFill" id="railFill"></div></div>
+    <div class="railEnds"><span>Start</span><span>Finish</span></div>
+  </section>
+
+  <div class="addRow">
+    <input type="text" id="newTask" placeholder="Add a task for this day…">
+    <button class="primaryBtn" id="addBtn" disabled>Add</button>
+  </div>
+
+  <div class="carryRow">
+    <button class="ghostBtn" id="carryBtn">Bring over unfinished from yesterday</button>
+    <span class="carryMsg" id="carryMsg"></span>
+  </div>
+
+  <div id="listWrap"></div>
+
+  <section class="dayNotesCard">
+    <div class="dayNotesTitle">Notes from the day</div>
+    <textarea class="dayNotesBox" id="dayNotesBox" placeholder="Jot down anything about this day — how it went, ideas, things to remember…"></textarea>
+    <div class="noteHint">Saves automatically as you type</div>
+  </section>
+
+  <div class="dataRow">
+    <button class="ghostBtn" id="exportBtn">Export backup</button>
+    <button class="ghostBtn" id="importBtn">Import backup</button>
+    <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+    <span class="dataMsg" id="dataMsg"></span>
+  </div>
+
+  <footer>
+    Tasks save automatically in this browser — use ← → or the calendar to review any day.<br>
+    Tip: click a task's priority badge to cycle Low / Medium / High. Export a backup now and then to keep your history safe.
+  </footer>
+</div>
+
+<script>
+(function () {
+  var STAGES = ["To do", "In progress", "Done"];
+  var PRIOS = ["Low", "Medium", "High"];
+  var viewDate = new Date();
+  var tasks = [];
+  var dayNote = "";
+  var openNotes = {};
+  var calOpen = false;
+  var calMonth = new Date();
+  var weekOpen = false;
+  var weekStart = null; // Sunday of the displayed week
+
+  // ---------- helpers ----------
+  function dayKey(d) {
+    return d.getFullYear() + "-" +
+      String(d.getMonth() + 1).padStart(2, "0") + "-" +
+      String(d.getDate()).padStart(2, "0");
+  }
+  function storageKey(d) { return "daytasks:" + dayKey(d); }
+  function addDays(d, n) { var c = new Date(d); c.setDate(c.getDate() + n); return c; }
+  function startOfWeek(d) { return addDays(d, -d.getDay()); }
+  function isToday(d) { return dayKey(d) === dayKey(new Date()); }
+  function fmtLong(d) {
+    return d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  }
+  function fmtShort(d) {
+    return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  }
+  function fmtTime(ts) {
+    return new Date(ts).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  }
+  function fmtDur(ms) {
+    var mins = Math.round(ms / 60000);
+    if (mins < 1) return "under a minute";
+    if (mins < 60) return mins + " min";
+    var h = Math.floor(mins / 60), m = mins % 60;
+    return h + "h" + (m ? " " + m + "m" : "");
+  }
+  function uid() { return Math.random().toString(36).slice(2, 9) + Date.now().toString(36); }
+
+  // ---------- storage ----------
+  function readDay(d) {
+    try {
+      var raw = localStorage.getItem(storageKey(d));
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (e) { return null; }
+  }
+  function getRecurring() {
+    try {
+      var raw = localStorage.getItem("recurring");
+      return raw ? (JSON.parse(raw).items || []) : [];
+    } catch (e) { return []; }
+  }
+  function setRecurring(items) {
+    try { localStorage.setItem("recurring", JSON.stringify({ items: items })); }
+    catch (e) { console.error("Save failed", e); }
+  }
+  function load() {
+    var data = readDay(viewDate);
+    tasks = (data && data.tasks) || [];
+    dayNote = (data && data.dayNote) || "";
+    // seed today's list with recurring tasks that aren't on it yet
+    if (isToday(viewDate)) {
+      var existing = {};
+      tasks.forEach(function (t) { existing[t.title.toLowerCase()] = true; });
+      var added = false;
+      getRecurring().forEach(function (r) {
+        if (!existing[r.title.toLowerCase()]) {
+          tasks.push({
+            id: uid(), title: r.title, stage: 0, priority: r.priority == null ? 1 : r.priority,
+            createdAt: Date.now(), startedAt: null, doneAt: null, recurring: true
+          });
+          added = true;
+        }
+      });
+      if (added) save();
+    }
+    var box = document.getElementById("dayNotesBox");
+    if (box) box.value = dayNote;
+  }
+  function save() {
+    try {
+      localStorage.setItem(storageKey(viewDate), JSON.stringify({ tasks: tasks, dayNote: dayNote }));
+    } catch (e) { console.error("Save failed", e); }
+  }
+
+  function setMsg(m) { document.getElementById("carryMsg").textContent = m; }
+  function setDataMsg(m) { document.getElementById("dataMsg").textContent = m; }
+
+  // ---------- main render ----------
+  function render() {
+    renderCalendar();
+    renderWeek();
+    document.getElementById("dateTitle").textContent = fmtLong(viewDate);
+    document.getElementById("eyebrow").textContent = isToday(viewDate) ? "Today" : "Day view";
+    document.getElementById("todayBtn").style.display = isToday(viewDate) ? "none" : "";
+
+    var done = tasks.filter(function (t) { return t.stage === 2; }).length;
+    var inProg = tasks.filter(function (t) { return t.stage === 1; }).length;
+    var pct = tasks.length ? Math.round(done / tasks.length * 100) : 0;
+    document.getElementById("railFill").style.width = pct + "%";
+    document.getElementById("progressPct").textContent = pct + "%";
+    document.getElementById("progressLabel").textContent =
+      tasks.length === 0 ? "No tasks yet"
+        : done + " of " + tasks.length + " finished" + (inProg ? " · " + inProg + " in motion" : "");
+
+    var wrap = document.getElementById("listWrap");
+    wrap.innerHTML = "";
+
+    if (tasks.length === 0) {
+      var empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = "Add your first task above. Each one travels a track from Start to Finish — your job is just to keep it moving.";
+      wrap.appendChild(empty);
+      return;
+    }
+
+    var ordered = tasks.slice().sort(function (a, b) {
+      var rank = function (t) { return t.stage === 1 ? 0 : t.stage === 0 ? 1 : 2; };
+      var pa = a.priority == null ? 1 : a.priority;
+      var pb = b.priority == null ? 1 : b.priority;
+      return rank(a) - rank(b) || pb - pa || a.createdAt - b.createdAt;
+    });
+
+    var ul = document.createElement("ul");
+    ul.className = "list";
+
+    ordered.forEach(function (t) {
+      if (t.priority == null) t.priority = 1;
+      var li = document.createElement("li");
+      li.className = "card stage" + t.stage;
+
+      // top row
+      var top = document.createElement("div");
+      top.className = "cardTop";
+      var tagRow = document.createElement("div");
+      tagRow.className = "tagRow";
+
+      var tag = document.createElement("span");
+      tag.className = "stageTag";
+      tag.textContent = STAGES[t.stage];
+      tagRow.appendChild(tag);
+
+      var prio = document.createElement("button");
+      prio.className = "prioTag prio" + t.priority;
+      prio.textContent = PRIOS[t.priority];
+      prio.title = "Click to change priority";
+      prio.onclick = function () {
+        t.priority = (t.priority + 1) % 3;
+        if (t.recurring) {
+          var rec = getRecurring().map(function (r) {
+            return r.title.toLowerCase() === t.title.toLowerCase()
+              ? { title: r.title, priority: t.priority } : r;
+          });
+          setRecurring(rec);
+        }
+        save(); render();
+      };
+      tagRow.appendChild(prio);
+
+      if (t.recurring) {
+        var dt = document.createElement("span");
+        dt.className = "dailyTag";
+        dt.textContent = "↻ daily";
+        tagRow.appendChild(dt);
+      }
+      top.appendChild(tagRow);
+
+      var del = document.createElement("button");
+      del.className = "deleteBtn";
+      del.textContent = "✕";
+      del.setAttribute("aria-label", "Delete " + t.title);
+      del.onclick = function () {
+        if (t.recurring) {
+          var keep = confirm('"' + t.title + '" repeats daily. OK = remove it from today AND stop it repeating. Cancel = keep it.');
+          if (!keep) return;
+          setRecurring(getRecurring().filter(function (r) {
+            return r.title.toLowerCase() !== t.title.toLowerCase();
+          }));
+        }
+        tasks = tasks.filter(function (x) { return x.id !== t.id; });
+        save(); render();
+      };
+      top.appendChild(del);
+      li.appendChild(top);
+
+      // title
+      var title = document.createElement("div");
+      title.className = "taskTitle";
+      title.textContent = t.title;
+      if (t.carried) {
+        var c = document.createElement("span");
+        c.className = "carriedTag";
+        c.textContent = "carried over";
+        title.appendChild(c);
+      }
+      li.appendChild(title);
+
+      // journey rail
+      var journey = document.createElement("div");
+      journey.className = "journey";
+      for (var s = 0; s <= 2; s++) {
+        var dot = document.createElement("div");
+        dot.className = "dot" + (t.stage === s && s === 1 ? " pulse" : "");
+        if (t.stage >= s) {
+          dot.style.background = t.stage === 2 ? "#2F6B4F" : (t.stage === 1 ? "#E0A426" : "#9AA5A0");
+        }
+        journey.appendChild(dot);
+        if (s < 2) {
+          var seg = document.createElement("div");
+          seg.className = "segment";
+          if (t.stage > s) seg.style.background = t.stage === 2 ? "#2F6B4F" : "#E0A426";
+          journey.appendChild(seg);
+        }
+      }
+      li.appendChild(journey);
+
+      // times
+      var times = document.createElement("div");
+      times.className = "times";
+      var parts = [];
+      if (t.startedAt) parts.push("Started " + fmtTime(t.startedAt));
+      if (t.doneAt) parts.push("· Finished " + fmtTime(t.doneAt));
+      if (t.startedAt && t.doneAt) parts.push("· Took " + fmtDur(t.doneAt - t.startedAt));
+      times.textContent = parts.join(" ");
+      li.appendChild(times);
+
+      // per-task notes
+      if (openNotes[t.id]) {
+        var box = document.createElement("textarea");
+        box.className = "noteBox";
+        box.id = "note-" + t.id;
+        box.placeholder = "Type your notes for this task…";
+        box.value = t.note || "";
+        box.addEventListener("input", function () {
+          t.note = box.value;
+          save();
+        });
+        li.appendChild(box);
+        var hint = document.createElement("div");
+        hint.className = "noteHint";
+        hint.textContent = "Saves automatically as you type";
+        li.appendChild(hint);
+      } else if (t.note && t.note.trim()) {
+        var noteView = document.createElement("div");
+        noteView.className = "noteView";
+        noteView.textContent = t.note;
+        li.appendChild(noteView);
+      }
+
+      // buttons
+      var btns = document.createElement("div");
+      btns.className = "cardBtns";
+
+      var noteBtn = document.createElement("button");
+      noteBtn.className = "ghostBtn noteBtn";
+      noteBtn.textContent = openNotes[t.id]
+        ? "Done with note"
+        : (t.note && t.note.trim() ? "Edit note" : "Add note");
+      noteBtn.onclick = function () {
+        openNotes[t.id] = !openNotes[t.id];
+        render();
+        if (openNotes[t.id]) {
+          var ta = document.getElementById("note-" + t.id);
+          if (ta) { ta.focus(); ta.selectionStart = ta.value.length; }
+        }
+      };
+      btns.appendChild(noteBtn);
+
+      var recBtn = document.createElement("button");
+      recBtn.className = "ghostBtn" + (t.recurring ? " active" : "");
+      recBtn.textContent = t.recurring ? "Stop repeating" : "Repeat daily";
+      recBtn.onclick = function () {
+        var rec = getRecurring();
+        if (t.recurring) {
+          t.recurring = false;
+          setRecurring(rec.filter(function (r) {
+            return r.title.toLowerCase() !== t.title.toLowerCase();
+          }));
+        } else {
+          t.recurring = true;
+          if (!rec.some(function (r) { return r.title.toLowerCase() === t.title.toLowerCase(); })) {
+            rec.push({ title: t.title, priority: t.priority });
+            setRecurring(rec);
+          }
+        }
+        save(); render();
+      };
+      btns.appendChild(recBtn);
+
+      function stepBack() {
+        t.stage -= 1;
+        if (t.stage < 2) t.doneAt = null;
+        if (t.stage < 1) t.startedAt = null;
+        save(); render();
+      }
+
+      if (t.stage > 0 && t.stage < 2) {
+        var back = document.createElement("button");
+        back.className = "ghostBtn";
+        back.textContent = "Step back";
+        back.onclick = stepBack;
+        btns.appendChild(back);
+      }
+      if (t.stage < 2) {
+        var adv = document.createElement("button");
+        adv.className = "primaryBtn small";
+        adv.textContent = t.stage === 0 ? "Start" : "Finish";
+        adv.onclick = function () {
+          t.stage += 1;
+          if (t.stage === 1) t.startedAt = Date.now();
+          if (t.stage === 2) t.doneAt = Date.now();
+          save(); render();
+        };
+        btns.appendChild(adv);
+      } else {
+        var reopen = document.createElement("button");
+        reopen.className = "ghostBtn";
+        reopen.textContent = "Reopen";
+        reopen.onclick = stepBack;
+        btns.appendChild(reopen);
+      }
+      li.appendChild(btns);
+      ul.appendChild(li);
+    });
+
+    wrap.appendChild(ul);
+  }
+
+  // ---------- calendar ----------
+  function renderCalendar() {
+    var panel = document.getElementById("calPanel");
+    panel.style.display = calOpen ? "" : "none";
+    if (!calOpen) return;
+
+    var y = calMonth.getFullYear();
+    var m = calMonth.getMonth();
+    document.getElementById("calTitle").textContent =
+      calMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+    var grid = document.getElementById("calGrid");
+    grid.innerHTML = "";
+
+    ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].forEach(function (d) {
+      var el = document.createElement("div");
+      el.className = "calDow";
+      el.textContent = d;
+      grid.appendChild(el);
+    });
+
+    var first = new Date(y, m, 1);
+    var start = addDays(first, -first.getDay());
+    var todayK = dayKey(new Date());
+    var viewK = dayKey(viewDate);
+
+    for (var i = 0; i < 42; i++) {
+      (function () {
+        var d = addDays(start, i);
+        var cell = document.createElement("button");
+        cell.className = "calCell";
+        if (d.getMonth() !== m) cell.className += " otherMonth";
+        if (dayKey(d) === todayK) cell.className += " isToday";
+        if (dayKey(d) === viewK) cell.className += " isViewing";
+        cell.setAttribute("aria-label", fmtLong(d));
+
+        var num = document.createElement("span");
+        num.textContent = d.getDate();
+        cell.appendChild(num);
+
+        var data = readDay(d);
+        var dots = document.createElement("span");
+        dots.className = "calDots";
+        if (data) {
+          var ts = data.tasks || [];
+          if (ts.length > 0) {
+            var allDone = ts.every(function (t) { return t.stage === 2; });
+            var dot = document.createElement("span");
+            dot.className = "calDot";
+            dot.style.background = allDone ? "#2F6B4F" : "#E0A426";
+            dots.appendChild(dot);
+          }
+          if (data.dayNote && data.dayNote.trim()) {
+            var nd = document.createElement("span");
+            nd.className = "calDot";
+            nd.style.background = "#9AA5A0";
+            dots.appendChild(nd);
+          }
+        }
+        cell.appendChild(dots);
+
+        cell.onclick = function () {
+          viewDate = new Date(d);
+          calOpen = false;
+          setMsg("");
+          load(); render();
+        };
+        grid.appendChild(cell);
+      })();
+    }
+  }
+
+  // ---------- weekly summary ----------
+  function renderWeek() {
+    var panel = document.getElementById("weekPanel");
+    panel.style.display = weekOpen ? "" : "none";
+    if (!weekOpen) return;
+    if (!weekStart) weekStart = startOfWeek(new Date());
+
+    var weekEnd = addDays(weekStart, 6);
+    document.getElementById("weekTitle").textContent =
+      fmtShort(weekStart) + " – " + fmtShort(weekEnd);
+
+    var totalDone = 0, totalTasks = 0, durSum = 0, durCount = 0, bestDay = null, bestDone = -1;
+    var rows = document.getElementById("weekRows");
+    rows.innerHTML = "";
+
+    for (var i = 0; i < 7; i++) {
+      (function () {
+        var d = addDays(weekStart, i);
+        var data = readDay(d);
+        var ts = (data && data.tasks) || [];
+        var done = ts.filter(function (t) { return t.stage === 2; }).length;
+        totalDone += done;
+        totalTasks += ts.length;
+        if (done > bestDone) { bestDone = done; bestDay = d; }
+        ts.forEach(function (t) {
+          if (t.startedAt && t.doneAt) { durSum += (t.doneAt - t.startedAt); durCount++; }
+        });
+
+        var row = document.createElement("button");
+        row.className = "weekRow";
+        row.onclick = function () {
+          viewDate = new Date(d);
+          weekOpen = false;
+          setMsg("");
+          load(); render();
+        };
+        var name = document.createElement("span");
+        name.className = "weekRowDay";
+        name.textContent = fmtShort(d);
+        var bar = document.createElement("span");
+        bar.className = "weekRowBar";
+        var fill = document.createElement("span");
+        fill.className = "weekRowFill";
+        fill.style.display = "block";
+        fill.style.width = (ts.length ? Math.round(done / ts.length * 100) : 0) + "%";
+        bar.appendChild(fill);
+        var count = document.createElement("span");
+        count.className = "weekRowCount";
+        count.textContent = ts.length ? (done + " / " + ts.length) : "—";
+        row.appendChild(name); row.appendChild(bar); row.appendChild(count);
+        rows.appendChild(row);
+      })();
+    }
+
+    // streak: consecutive days ending today with at least one finished task
+    var streak = 0;
+    var d = new Date();
+    while (true) {
+      var data = readDay(d);
+      var ts = (data && data.tasks) || [];
+      var done = ts.filter(function (t) { return t.stage === 2; }).length;
+      if (done > 0) { streak++; d = addDays(d, -1); }
+      else break;
+      if (streak > 3650) break;
+    }
+
+    var stats = document.getElementById("weekStats");
+    stats.innerHTML = "";
+    function stat(num, label) {
+      var el = document.createElement("div");
+      el.className = "weekStat";
+      var n = document.createElement("div");
+      n.className = "weekStatNum";
+      n.textContent = num;
+      var l = document.createElement("div");
+      l.className = "weekStatLabel";
+      l.textContent = label;
+      el.appendChild(n); el.appendChild(l);
+      stats.appendChild(el);
+    }
+    stat(totalDone + " / " + totalTasks, "Finished this week");
+    stat(streak, "Day streak");
+    stat(durCount ? fmtDur(durSum / durCount) : "—", "Avg task time");
+    if (bestDay && bestDone > 0) stat(fmtShort(bestDay), "Best day (" + bestDone + " done)");
+  }
+
+  // ---------- backup / restore ----------
+  document.getElementById("exportBtn").onclick = function () {
+    var out = { app: "daily-task-tracker", exportedAt: new Date().toISOString(), days: {}, recurring: getRecurring() };
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (k && k.indexOf("daytasks:") === 0) {
+        try { out.days[k.slice(9)] = JSON.parse(localStorage.getItem(k)); } catch (e) {}
+      }
+    }
+    var blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "task-tracker-backup-" + dayKey(new Date()) + ".json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(a.href);
+    setDataMsg("Backup downloaded — keep it somewhere safe.");
+  };
+
+  document.getElementById("importBtn").onclick = function () {
+    document.getElementById("importFile").click();
+  };
+  document.getElementById("importFile").addEventListener("change", function (e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(reader.result);
+        if (!data || data.app !== "daily-task-tracker" || !data.days) {
+          setDataMsg("That file doesn't look like a tracker backup.");
+          return;
+        }
+        var count = 0;
+        Object.keys(data.days).forEach(function (dk) {
+          localStorage.setItem("daytasks:" + dk, JSON.stringify(data.days[dk]));
+          count++;
+        });
+        if (data.recurring) setRecurring(data.recurring);
+        load(); render();
+        setDataMsg("Restored " + count + " day" + (count === 1 ? "" : "s") + " from backup.");
+      } catch (err) {
+        setDataMsg("Couldn't read that file — is it the right backup?");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  });
+
+  // ---------- add / nav / carry wiring ----------
+  var input = document.getElementById("newTask");
+  var addBtn = document.getElementById("addBtn");
+
+  input.addEventListener("input", function () {
+    addBtn.disabled = !input.value.trim();
+  });
+  function addTask() {
+    var title = input.value.trim();
+    if (!title) return;
+    tasks.push({ id: uid(), title: title, stage: 0, priority: 1, createdAt: Date.now(), startedAt: null, doneAt: null });
+    input.value = "";
+    addBtn.disabled = true;
+    save(); render();
+    input.focus();
+  }
+  addBtn.onclick = addTask;
+  input.addEventListener("keydown", function (e) { if (e.key === "Enter") addTask(); });
+
+  document.getElementById("prevBtn").onclick = function () {
+    viewDate = addDays(viewDate, -1); setMsg(""); load(); render();
+  };
+  document.getElementById("nextBtn").onclick = function () {
+    viewDate = addDays(viewDate, 1); setMsg(""); load(); render();
+  };
+  document.getElementById("todayBtn").onclick = function () {
+    viewDate = new Date(); setMsg(""); load(); render();
+  };
+
+  document.getElementById("carryBtn").onclick = function () {
+    var prev = addDays(viewDate, -1);
+    var prevData = readDay(prev);
+    var prevTasks = (prevData && prevData.tasks) || [];
+    var unfinished = prevTasks.filter(function (t) { return t.stage < 2; });
+    if (unfinished.length === 0) { setMsg("Nothing unfinished yesterday — clean slate."); return; }
+    var existing = {};
+    tasks.forEach(function (t) { existing[t.title.toLowerCase()] = true; });
+    var moved = unfinished.filter(function (t) { return !existing[t.title.toLowerCase()]; })
+      .map(function (t) {
+        return {
+          id: uid(), title: t.title, stage: 0,
+          priority: t.priority == null ? 1 : t.priority,
+          note: t.note || "",
+          createdAt: Date.now(), startedAt: null, doneAt: null, carried: true
+        };
+      });
+    if (moved.length === 0) { setMsg("Yesterday's unfinished tasks are already on today's list."); return; }
+    tasks = tasks.concat(moved);
+    save(); render();
+    setMsg("Brought over " + moved.length + " task" + (moved.length > 1 ? "s" : "") + " from yesterday.");
+  };
+
+  // ---------- calendar / week toggles ----------
+  document.getElementById("calToggle").onclick = function () {
+    calOpen = !calOpen;
+    if (calOpen) { weekOpen = false; calMonth = new Date(viewDate); }
+    renderCalendar(); renderWeek();
+  };
+  document.getElementById("calPrev").onclick = function () {
+    calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1);
+    renderCalendar();
+  };
+  document.getElementById("calNext").onclick = function () {
+    calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1);
+    renderCalendar();
+  };
+  document.getElementById("weekToggle").onclick = function () {
+    weekOpen = !weekOpen;
+    if (weekOpen) { calOpen = false; weekStart = startOfWeek(viewDate); }
+    renderCalendar(); renderWeek();
+  };
+  document.getElementById("weekPrev").onclick = function () {
+    weekStart = addDays(weekStart, -7);
+    renderWeek();
+  };
+  document.getElementById("weekNext").onclick = function () {
+    weekStart = addDays(weekStart, 7);
+    renderWeek();
+  };
+
+  // ---------- day notes ----------
+  var dayNotesBox = document.getElementById("dayNotesBox");
+  dayNotesBox.addEventListener("input", function () {
+    dayNote = dayNotesBox.value;
+    save();
+  });
+
+  load();
+  render();
+})();
+</script>
+</body>
+</html>
